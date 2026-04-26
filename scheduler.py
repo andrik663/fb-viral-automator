@@ -1,72 +1,45 @@
 #!/usr/bin/env python3
-"""
-FB Viral Scheduler — Schedule your video uploads at specific times.
-"""
-
 import json
 import logging
-import time
 from datetime import datetime
 from pathlib import Path
 from apscheduler.schedulers.blocking import BlockingScheduler
-from automator import main as run_automation
+from automator import run_for_user
 
-# Logging setup
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
-logger = logging.getLogger("fb-scheduler")
+logger = logging.getLogger("fb-multi-scheduler")
 
 BASE_DIR = Path(__file__).resolve().parent
+USERS_DIR = BASE_DIR / "users"
 
-def load_schedule():
-    sched_path = BASE_DIR / "schedule.json"
-    if not sched_path.exists():
-        # Create a default template if not exists
-        default_sched = {
-            "tasks": [
-                {
-                    "run_at": "2026-04-26 14:00:00",
-                    "description": "Daily viral post"
-                }
-            ]
-        }
-        with open(sched_path, "w") as f:
-            json.dump(default_sched, f, indent=2)
-        return default_sched
-    
-    with open(sched_path) as f:
-        return json.load(f)
-
-def start_scheduler():
-    config = load_schedule()
+def start_multi_scheduler():
     scheduler = BlockingScheduler()
-    
-    tasks = config.get("tasks", [])
-    if not tasks:
-        logger.warning("No tasks found in schedule.json")
+    found_tasks = False
+
+    if not USERS_DIR.exists():
+        logger.error("Users directory not found.")
         return
 
-    for task in tasks:
-        run_at_str = task.get("run_at")
-        try:
-            run_at = datetime.strptime(run_at_str, "%Y-%m-%d %H:%M:%S")
-            if run_at < datetime.now():
-                logger.warning(f"Skipping task '{task.get('description')}' because {run_at_str} is in the past.")
-                continue
-            
-            logger.info(f"Scheduling task: {task.get('description')} for {run_at_str}")
-            scheduler.add_job(run_automation, 'date', run_date=run_at)
-        except ValueError:
-            logger.error(f"Invalid date format for task: {run_at_str}. Use YYYY-MM-DD HH:MM:SS")
+    for user_folder in USERS_DIR.iterdir():
+        if not user_folder.is_dir(): continue
+        
+        sched_file = user_folder / "schedule.json"
+        if not sched_file.exists(): continue
 
-    if not scheduler.get_jobs():
-        logger.error("No valid future tasks to schedule. Exiting.")
-        return
+        with open(sched_file) as f:
+            data = json.load(f)
+            for task in data.get("tasks", []):
+                run_at = datetime.strptime(task["run_at"], "%Y-%m-%d %H:%M:%S")
+                if run_at > datetime.now():
+                    logger.info(f"Scheduling for {user_folder.name} at {task['run_at']}")
+                    scheduler.add_job(run_for_user, 'date', run_date=run_at, args=[user_folder.name])
+                    found_tasks = True
 
-    logger.info("Scheduler started. Waiting for tasks...")
-    try:
+    if found_tasks:
+        logger.info("Multi-user scheduler active...")
         scheduler.start()
-    except (KeyboardInterrupt, SystemExit):
-        logger.info("Scheduler stopped.")
+    else:
+        logger.info("No future tasks found for any user.")
 
 if __name__ == "__main__":
-    start_scheduler()
+    start_multi_scheduler()
