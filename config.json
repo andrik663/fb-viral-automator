@@ -1,9 +1,59 @@
 {
+  "===== PLATFORM SETTINGS =====": "",
+  "platforms": ["facebook", "tiktok", "youtube"],
   "page_access_token": "your_page_access_token_here",
   "page_id": "your_page_id_here",
-  "video_title": "My Merged Video",
+  
+  "===== CONTENT CONFIGURATION =====": "",
+  "niche_keywords": ["viral", "trending", "life hacks", "tips"],
+  "content_tones": ["engaging", "educational", "funny"],
+  "target_audience": "general audience interested in viral content",
+  "video_duration_sec": 30,
+  "aspect_ratio": "9:16",
+  "video_style": "cinematic",
+  "add_captions": true,
+  "scripts_per_trend": 1,
+  
+  "===== VIDEO PROCESSING (Legacy) =====": "",
+  "video_title": "My Viral Video",
   "video_description": "Automated upload via FB Viral Automator",
   "merged_duration": 30,
   "crossfade_duration": 1.0,
-  "output_filename": "merged_output.mp4"
+  "output_filename": "merged_output.mp4",
+  "output_dir": "generated_content",
+  
+  "===== DISTRIBUTION =====": "",
+  "auto_schedule": true,
+  "schedule_delay_hours": 1,
+  "auto_publish": false,
+  
+  "===== QUALITY CONTROL =====": "",
+  "safety_threshold": 0.8,
+  "auto_fix_issues": false,
+  
+  "===== PIPELINE SETTINGS =====": "",
+  "pipeline": {
+    "max_trends_per_run": 5,
+    "max_concurrent_generations": 3,
+    "auto_publish": false,
+    "run_feedback_loop": true,
+    "mock_mode": false
+  },
+  
+  "===== AI SERVICES =====": "",
+  "ai": {
+    "llm_provider": "groq",
+    "llm_model": "llama-3.3-70b-versatile",
+    "video_provider": "runwayml",
+    "tts_provider": "elevenlabs",
+    "voice_type": "engaging"
+  },
+  
+  "===== TREND DISCOVERY =====": "",
+  "trends": {
+    "enabled": true,
+    "platforms": ["tiktok", "facebook", "youtube"],
+    "region": "US",
+    "refresh_interval_hours": 6
+  }
 }
