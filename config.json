@@ -1,0 +1,9 @@
+{
+  "page_access_token": "your_page_access_token_here",
+  "page_id": "your_page_id_here",
+  "video_title": "My Merged Video",
+  "video_description": "Automated upload via FB Viral Automator",
+  "merged_duration": 30,
+  "crossfade_duration": 1.0,
+  "output_filename": "merged_output.mp4"
+}
