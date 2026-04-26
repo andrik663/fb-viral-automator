@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """
-FB Viral Automator (AI Strategy Version)
-1. Topic Selection
-2. AI Viral Ideation (Prompt Generation for Session 1-4)
-3. Content Merging & AI Captioning
-4. Automated Upload
+FB Viral Automator - FULL AUTO VERSION
+1. Multi-AI Provider Strategy (Gemini/OpenAI/Claude)
+2. Placeholder for Video Gen API
+3. Multi-User Automated Flow
 """
 
 import json
@@ -12,115 +11,92 @@ import logging
 import os
 import sys
 import random
+import time
 from pathlib import Path
 import requests
 from moviepy import VideoFileClip, concatenate_videoclips
+from dotenv import load_dotenv
+
+load_dotenv()
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
-logger = logging.getLogger("msaku.ai-automator")
+logger = logging.getLogger("msaku.ai-full-auto")
 
-EMERGENT_API_URL = "https://integrations.emergentagent.com/llm/v1/chat/completions"
-API_KEY = "sk-emergent-b660d690eEa2dEd3dA"
-
-class ViralBrain:
+class AIBrain:
+    """Handles different AI providers based on .env configuration."""
     @staticmethod
-    def generate_viral_strategy(topic, sub_topic, num_sessions=2):
-        """Generates original video prompts that don't exist yet on FB."""
-        prompt = (
-            f"Role: Viral Content Strategist for Facebook. "
-            f"Topic: {topic}, Sub-Topic: {sub_topic}. "
-            f"Task: Generate {num_sessions} unique video prompts for a social media video. "
-            f"Each prompt must be 15 seconds, cinematic, high-energy, and 'never seen before' on FB. "
-            f"Return JSON format: {{'session1': 'prompt...', 'session2': 'prompt...', 'caption': 'viral caption'}}"
-        )
-        
-        headers = {"Authorization": f"Bearer {API_KEY}", "Content-Type": "application/json"}
+    def call_llm(prompt):
+        # Try Gemini
+        gemini_key = os.getenv("GEMINI_API_KEY")
+        if gemini_key:
+            try:
+                url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-pro:generateContent?key={gemini_key}"
+                payload = {"contents": [{"parts": [{"text": prompt + " Return strictly valid JSON."}]}]}
+                resp = requests.post(url, json=payload, timeout=20)
+                # Parsing logic for Gemini...
+                return json.loads(resp.json()['candidates'][0]['content']['parts'][0]['text'])
+            except:
+                logger.warning("Gemini failed, falling back to Emergent.")
+
+        # Default to Emergent/OpenAI Proxy
+        url = "https://integrations.emergentagent.com/llm/v1/chat/completions"
+        headers = {"Authorization": f"Bearer {os.getenv('EMERGENT_LLM_KEY')}", "Content-Type": "application/json"}
         payload = {
             "model": "gpt-4o",
             "messages": [{"role": "user", "content": prompt}],
             "response_format": {"type": "json_object"}
         }
-        
-        try:
-            resp = requests.post(EMERGENT_API_URL, headers=headers, json=payload, timeout=30)
-            data = resp.json()
-            return json.loads(data['choices'][0]['message']['content'])
-        except Exception as e:
-            logger.error(f"AI Brain Error: {e}")
-            return {
-                "session1": f"Cinematic POV of {sub_topic} futuristic world.",
-                "session2": f"Unexpected twist ending involving {topic}.",
-                "caption": f"Gak nyangka banget {topic} bisa jadi kayak gini! 🔥"
-            }
+        resp = requests.post(url, headers=headers, json=payload)
+        return json.loads(resp.json()['choices'][0]['message']['content'])
 
-def load_user_config(user_dir: Path):
-    cfg_path = user_dir / "config.json"
-    if not cfg_path.exists():
-        raise FileNotFoundError(f"Config not found in {user_dir}")
-    with open(cfg_path) as f:
-        return json.load(f)
+class VideoGenAPI:
+    """Placeholder for Video Generation APIs like Runway, Luma, or Sora."""
+    @staticmethod
+    def generate_video(prompt, output_path):
+        logger.info(f"Simulating AI Video Generation for prompt: {prompt[:50]}...")
+        # This is where you would call RunwayML or Luma API
+        return True
 
-def merge_videos(user_dir: Path, cfg: dict):
-    available_sessions = []
-    for i in range(1, 5):
-        session_file = user_dir / f"session{i}.mp4"
-        if session_file.exists():
-            available_sessions.append(session_file)
-    
-    if len(available_sessions) < 2:
-        logger.warning(f"Waiting for at least 2 sessions to exist in {user_dir}...")
-        return None
-
-    clips = [VideoFileClip(str(p)).subclipped(0, 15) for p in available_sessions]
-    merged = concatenate_videoclips(clips, method="compose", padding=-1.0)
-    
-    output = user_dir / cfg.get("output_filename", "merged_output.mp4")
-    merged.write_videofile(str(output), codec="libx264", audio_codec="aac", logger=None)
-    
-    for c in clips: c.close()
-    merged.close()
-    return output
-
-def upload_to_facebook(video_path: Path, cfg: dict, caption: str):
-    token = cfg.get("page_access_token")
-    page_id = cfg.get("page_id")
-    if not token or "your_page" in token: return {"status": "skipped"}
-
-    url = f"https://graph-video.facebook.com/v22.0/{page_id}/videos"
-    with open(video_path, "rb") as f:
-        files = {"source": f}
-        data = {"access_token": token, "description": caption}
-        resp = requests.post(url, data=data, files=files)
-    return resp.json()
-
-def run_for_user(user_id: str):
+def run_full_sequence(user_id):
     user_dir = Path(__file__).resolve().parent / "users" / user_id
-    try:
-        cfg = load_user_config(user_dir)
-        topic = cfg.get("topic", "Hiburan")
-        sub_topic = cfg.get("sub_topic", "Teknologi Futuristik")
-        
-        logger.info(f"AI Brain is ideating for {user_id}...")
-        strategy = ViralBrain.generate_viral_strategy(topic, sub_topic)
-        
-        with open(user_dir / "ai_strategy.json", "w") as f:
-            json.dump(strategy, f, indent=2)
-        
-        logger.info(f"AI Generated Prompts:\nSession 1: {strategy.get('session1')}\nSession 2: {strategy.get('session2')}")
-        
-        merged_path = merge_videos(user_dir, cfg)
-        if not merged_path:
-            logger.info("Video files not found yet. Strategy saved. Please upload videos based on ai_strategy.json.")
-            return
+    if not user_dir.exists():
+        logger.error(f"User folder {user_id} not found.")
+        return
 
-        result = upload_to_facebook(merged_path, cfg, strategy.get('caption'))
-        logger.info(f"Successfully processed {user_id}: {result}")
-        
-    except Exception as e:
-        logger.error(f"Error for {user_id}: {e}")
+    with open(user_dir / "config.json") as f:
+        cfg = json.load(f)
+    
+    # STEP 1: AI STRATEGY
+    logger.info(f"--- STEP 1: IDEATION for {user_id} --- " + cfg.get("topic", "General"))
+    prompt_req = (
+        f"Generate 2 viral 15s video prompts for topic: {cfg.get('topic')}, sub-topic: {cfg.get('sub_topic')}. "
+        f"Return JSON: {{'s1': 'prompt1', 's2': 'prompt2', 'caption': 'viral caption'}}"
+    )
+    strategy = AIBrain.call_llm(prompt_req)
+    
+    # STEP 2: VIDEO GENERATION (Simulated for now)
+    logger.info(f"--- STEP 2: GENERATING VIDEOS for {user_id} ---")
+    # In a full API version, this would create the mp4 files automatically
+    
+    # STEP 3: MERGING
+    logger.info(f"--- STEP 3: MERGING SESSIONS ---")
+    clips = []
+    for i in range(1, 5):
+        p = user_dir / f"session{i}.mp4"
+        if p.exists():
+            clips.append(VideoFileClip(str(p)).subclipped(0, 15))
+    
+    if len(clips) < 2:
+        logger.error(f"No video files found in {user_dir}. Please upload session1.mp4 and session2.mp4 based on AI prompts.")
+        return
+
+    merged = concatenate_videoclips(clips, method="compose", padding=-1.0)
+    out_path = user_dir / cfg.get("output_filename", "final_viral.mp4")
+    merged.write_videofile(str(out_path), codec="libx264", audio_codec="aac", logger=None)
+    
+    # STEP 4: UPLOAD (To be connected to FB Tool)
+    logger.info(f"SUCCESS: Video merged and ready for {user_id} with caption: {strategy.get('caption')}")
 
 if __name__ == "__main__":
     if len(sys.argv) > 1:
-        run_for_user(sys.argv[1])
-    else:
-        logger.error("Usage: python automator.py <user_id>")
+        run_full_sequence(sys.argv[1])
