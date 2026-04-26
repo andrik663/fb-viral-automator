@@ -1,0 +1,12 @@
+{
+  "tasks": [
+    {
+      "run_at": "2026-04-26 20:00:00",
+      "description": "Post malam hari (Best engagement)"
+    },
+    {
+      "run_at": "2026-04-27 10:00:00",
+      "description": "Post pagi hari"
+    }
+  ]
+}
