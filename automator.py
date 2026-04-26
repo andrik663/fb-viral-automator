@@ -1,16 +1,14 @@
 #!/usr/bin/env python3
 """
-FB Viral Automator - AUTONOMOUS VERSION
-1. Trend Hunter (Auto-Research)
-2. AI Video Gen (Text-to-Video API)
-3. AI Voiceover (ElevenLabs)
-4. Multi-Platform Auto-Post
+FB Viral Automator - OMNI-CHANNEL (Ayrshare Simplified Version)
+One API Key to rule them all: Facebook, YouTube, TikTok, and more.
 """
 
 import json
 import logging
 import os
 import sys
+import shutil
 import random
 import time
 from datetime import datetime
@@ -22,100 +20,101 @@ from dotenv import load_dotenv
 load_dotenv()
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
-logger = logging.getLogger("msaku.ai-autonomous")
+logger = logging.getLogger("msaku.ai-ayrshare")
 
-class TrendHunter:
-    """Automatically finds viral topics using web search or AI analysis."""
+class NotificationManager:
     @staticmethod
-    def get_todays_trend():
-        logger.info("Hunting for viral trends...")
-        trends = [
-            {"topic": "Edukasi", "sub": "AI Life Hacks 2026"},
-            {"topic": "Hiburan", "sub": "Optical Illusion Street Art"},
-            {"topic": "Teknologi", "sub": "Holographic Smartphones"},
-            {"topic": "Gaya Hidup", "sub": "Sustainable Cyberpunk Fashion"}
-        ]
-        return random.choice(trends)
+    def send(message):
+        bot_token = os.getenv("TELEGRAM_BOT_TOKEN")
+        chat_id = os.getenv("TELEGRAM_CHAT_ID")
+        if bot_token and chat_id:
+            url = f"https://api.telegram.org/bot{bot_token}/sendMessage"
+            try: requests.post(url, json={"chat_id": chat_id, "text": message}, timeout=10)
+            except: pass
 
-class VoiceManager:
-    """Generates high-quality AI voiceover using ElevenLabs."""
+class HistoryManager:
+    def __init__(self, user_dir: Path):
+        self.history_file = user_dir / "history.json"
+        if not self.history_file.exists():
+            with open(self.history_file, "w") as f: json.dump([], f)
+
+    def log(self, status, details):
+        with open(self.history_file, "r+") as f:
+            data = json.load(f)
+            data.append({
+                "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                "status": status,
+                "details": details
+            })
+            f.seek(0)
+            json.dump(data, f, indent=2)
+
+class Publisher:
+    """Unified Publishing using Ayrshare API."""
     @staticmethod
-    def create_voiceover(text, output_path):
-        api_key = os.getenv("ELEVENLABS_API_KEY")
-        if not api_key: 
-            logger.warning("No ElevenLabs Key. Skipping Voiceover.")
-            return None
+    def post_omni(path, cfg, caption):
+        api_key = os.getenv("AYRSHARE_API_KEY")
+        if not api_key:
+            logger.error("No AYRSHARE_API_KEY found in .env!")
+            return {"status": "error", "message": "Missing Ayrshare API Key"}
+
+        platforms = cfg.get("platforms", ["facebook", "youtube", "tiktok"])
+        logger.info(f"Publishing to {platforms} via Ayrshare...")
         
-        voice_id = os.getenv("VOICE_ID", "21m00Tcm4llvDq8ikWAM")
-        url = f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}"
-        headers = {"xi-api-key": api_key, "Content-Type": "application/json"}
-        data = {"text": text, "model_id": "eleven_multilingual_v2"}
+        url = "https://app.ayrshare.com/api/post"
+        headers = {'Authorization': f'Bearer {api_key}'}
         
         try:
-            resp = requests.post(url, json=data, headers=headers)
-            with open(output_path, "wb") as f:
-                f.write(resp.content)
-            return output_path
+            with open(path, 'rb') as video:
+                files = {'media[]': video}
+                data = {
+                    'post': caption,
+                    'platforms': platforms,
+                    'title': cfg.get("video_title", "Viral Content")
+                }
+                resp = requests.post(url, headers=headers, files=files, data=data, timeout=600)
+                return resp.json()
         except Exception as e:
-            logger.error(f"Voiceover Error: {e}")
-            return None
+            logger.error(f"Ayrshare error: {e}")
+            return {"status": "error", "message": str(e)}
 
-class VideoGenEngine:
-    """Triggers actual AI Video Generation (Text-to-Video)."""
-    @staticmethod
-    def generate(prompt, output_path):
-        replicate_token = os.getenv("REPLICATE_API_TOKEN")
-        if not replicate_token:
-            logger.warning("No Replicate Token. User must provide session1.mp4/session2.mp4 manually.")
-            return False
-            
-        logger.info(f"Triggering Text-to-Video API for prompt: {prompt[:40]}...")
-        return True
-
-def run_autonomous_flow(user_id):
-    user_dir = Path(__file__).resolve().parent / "users" / user_id
-    user_dir.mkdir(parents=True, exist_ok=True)
+def run_for_user(user_id):
+    base_path = Path(__file__).resolve().parent
+    user_dir = base_path / "users" / user_id
+    history = HistoryManager(user_dir)
     
-    with open(user_dir / "config.json") as f:
-        cfg = json.load(f)
+    try:
+        with open(user_dir / "config.json") as f:
+            cfg = json.load(f)
+        
+        caption = f"Check this out! 🚀 #Viral2026 #{cfg.get('topic', 'Content')}"
 
-    # STEP 1: TREND HUNTING
-    trend = TrendHunter.get_todays_trend()
-    logger.info(f"Targeting Trend: {trend['topic']} - {trend['sub']}")
+        clips = []
+        for i in range(1, 5):
+            p = user_dir / f"session{i}.mp4"
+            if p.exists():
+                clips.append(VideoFileClip(str(p)).subclipped(0, 15))
+        
+        if len(clips) < 2:
+            logger.warning(f"Waiting for sessions in {user_id}...")
+            return
 
-    # STEP 2: AI CONTENT STRATEGY
-    script = f"Halo guys! Kalian tahu gak kalau {trend['sub']} bakal merubah dunia? Liat video ini sampai habis!"
-    video_prompts = [f"Futuristic cinematic of {trend['sub']}", f"Amazing reaction to {trend['sub']}"]
-    
-    # STEP 3: VOICEOVER GENERATION
-    vo_path = user_dir / "voiceover.mp3"
-    VoiceManager.create_voiceover(script, vo_path)
+        final_clip = concatenate_videoclips(clips, method="compose", padding=-1.0)
+        output_path = user_dir / "final_viral_video.mp4"
+        final_clip.write_videofile(str(output_path), codec="libx264", audio_codec="aac", logger=None)
 
-    # STEP 4: VIDEO GENERATION (Simulated or via API)
-    for i, p in enumerate(video_prompts, 1):
-        VideoGenEngine.generate(p, user_dir / f"session{i}.mp4")
+        result = Publisher.post_omni(output_path, cfg, caption)
+        
+        if result.get("status") == "success" or "refId" in result:
+            history.log("SUCCESS", result)
+            NotificationManager.send(f"✅ OMNI-POST SUCCESS for {user_id}!\nPlatforms: {cfg.get('platforms')}")
+        else:
+            history.log("FAILED/DRAFT", result)
+            NotificationManager.send(f"⚠️ OMNI-POST FAILED for {user_id}. Moved to History.")
 
-    # STEP 5: MERGING & SYNCING
-    clips = []
-    for i in range(1, 3):
-        p = user_dir / f"session{i}.mp4"
-        if p.exists():
-            clips.append(VideoFileClip(str(p)).subclipped(0, 15))
-    
-    if len(clips) < 2:
-        logger.error("Auto-Video Gen skipped (No API Keys). Waiting for manual uploads.")
-        return
-
-    final_clip = concatenate_videoclips(clips, method="compose")
-    
-    if vo_path.exists():
-        audio = AudioFileClip(str(vo_path))
-        final_clip = final_clip.with_audio(audio)
-    
-    output_path = user_dir / "autonomous_viral_video.mp4"
-    final_clip.write_videofile(str(output_path), codec="libx264", audio_codec="aac", logger=None)
-    
-    logger.info(f"✅ AUTONOMOUS PRODUCTION COMPLETE: {output_path.name}")
+    except Exception as e:
+        logger.error(f"System error: {e}")
+        NotificationManager.send(f"❌ Critical Error for {user_id}: {str(e)[:100]}")
 
 if __name__ == "__main__":
-    if len(sys.argv) > 1: run_autonomous_flow(sys.argv[1])
+    if len(sys.argv) > 1: run_for_user(sys.argv[1])
