@@ -3,15 +3,17 @@ Trend Scraper Service for FB Viral Automator
 Discovers trending topics from TikTok, Facebook Reels, and YouTube Shorts
 """
 
-import os
-import time
+import json
 import logging
-import requests
+import math
+import os
+import re
+import time
 from typing import List, Dict, Optional
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-import json
-import re
+
+import requests
 
 logger = logging.getLogger(__name__)
 
@@ -386,7 +388,6 @@ class TrendScraper:
         
         # View score (logarithmic scale)
         if views > 0:
-            import math
             view_score = min(100, math.log10(views) * 10)
         else:
             view_score = 0
@@ -428,24 +429,30 @@ class TrendScraper:
         self,
         platform: str,
         category: str = None,
-        limit: int = 30
+        limit: int = 30,
+        _trends: List[TrendingTopic] = None,
     ) -> List[str]:
-        """Get trending hashtags for a platform"""
-        
-        trends = self.discover_trends(platforms=[platform], limit=limit)
-        
+        """Get trending hashtags for a platform.
+
+        Accepts an optional pre-fetched trend list to avoid redundant API
+        calls when the caller already has trends available.
+        """
+
+        if _trends is None:
+            _trends = self._get_fallback_trends(platform)
+
         all_hashtags = []
-        for trend in trends:
+        for trend in _trends:
             all_hashtags.extend(trend.hashtags)
-        
-        # Remove duplicates while preserving order
-        seen = set()
-        unique_hashtags = []
+
+        seen: set = set()
+        unique_hashtags: List[str] = []
         for h in all_hashtags:
-            if h.lower() not in seen:
-                seen.add(h.lower())
+            key = h.lower()
+            if key not in seen:
+                seen.add(key)
                 unique_hashtags.append(h)
-        
+
         return unique_hashtags[:limit]
     
     def analyze_competition(

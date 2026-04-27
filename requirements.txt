@@ -16,5 +16,5 @@ groq>=0.4
 # ===== SOCIAL MEDIA =====
 facebook-sdk>=3.1
 
-# ===== UTILITIES =====
-uuid
+# ===== TESTING =====
+pytest>=7.0

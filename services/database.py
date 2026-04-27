@@ -111,26 +111,50 @@ class DatabaseService:
     Database service for managing all pipeline data.
     Supports both sync (psycopg2) and async (asyncpg) operations.
     """
-    
+
+    # Allowed column names for dynamic UPDATE queries (prevents SQL injection)
+    _CONTENT_COLUMNS = frozenset({
+        "status", "video_prompt", "video_service", "video_url",
+        "video_local_path", "tts_service", "audio_url", "audio_local_path",
+        "final_video_path", "duration_sec", "resolution", "file_size_bytes",
+        "validation_passed", "validation_errors", "safety_score", "metadata",
+    })
+    _POST_COLUMNS = frozenset({
+        "status", "post_id", "post_url", "caption", "hashtags",
+        "scheduled_at", "published_at", "error_message", "retry_count",
+        "metadata",
+    })
+
     def __init__(self, database_url: Optional[str] = None):
         self.database_url = database_url or os.getenv("DATABASE_URL")
         if not self.database_url:
             raise ValueError("DATABASE_URL environment variable is required")
-        
+
         self._conn = None
         self._async_pool = None
-    
+
     # ==========================================
     # CONNECTION MANAGEMENT
     # ==========================================
-    
+
     def connect(self):
-        """Establish synchronous database connection"""
+        """Establish synchronous database connection with health check"""
         if psycopg2 is None:
             raise ImportError("psycopg2 is required for sync operations")
-        
-        if self._conn is None or self._conn.closed:
-            self._conn = psycopg2.connect(self.database_url)
+
+        if self._conn is not None and not self._conn.closed:
+            try:
+                with self._conn.cursor() as cur:
+                    cur.execute("SELECT 1")
+                return self._conn
+            except Exception:
+                try:
+                    self._conn.close()
+                except Exception:
+                    pass
+                self._conn = None
+
+        self._conn = psycopg2.connect(self.database_url)
         return self._conn
     
     def close(self):
@@ -302,30 +326,30 @@ class DatabaseService:
             return str(result['id'])
     
     def update_content(self, content_id: str, updates: Dict[str, Any]) -> bool:
-        """Update content record with given fields"""
+        """Update content record with given fields (column-whitelist enforced)"""
         if not updates:
             return True
-        
+
         conn = self.connect()
-        
-        # Build dynamic update query
+
         set_clauses = []
         values = []
         for key, value in updates.items():
+            if key not in self._CONTENT_COLUMNS:
+                raise ValueError(f"Column '{key}' is not allowed for content updates")
             set_clauses.append(f"{key} = %s")
             if isinstance(value, (dict, list)):
                 values.append(Json(value))
             else:
                 values.append(value)
-        
+
         values.append(content_id)
-        
+
         with conn.cursor() as cur:
-            cur.execute(f"""
-                UPDATE content 
-                SET {', '.join(set_clauses)}, updated_at = NOW()
-                WHERE id = %s
-            """, values)
+            cur.execute(
+                f"UPDATE content SET {', '.join(set_clauses)}, updated_at = NOW() WHERE id = %s",
+                values,
+            )
             conn.commit()
             return cur.rowcount > 0
     
@@ -406,27 +430,30 @@ class DatabaseService:
             return str(result['id'])
     
     def update_post(self, post_id: str, updates: Dict[str, Any]) -> bool:
-        """Update post record"""
+        """Update post record (column-whitelist enforced)"""
         if not updates:
             return True
-        
+
         conn = self.connect()
         set_clauses = []
         values = []
-        
+
         for key, value in updates.items():
+            if key not in self._POST_COLUMNS:
+                raise ValueError(f"Column '{key}' is not allowed for post updates")
             set_clauses.append(f"{key} = %s")
             if isinstance(value, (dict, list)):
                 values.append(Json(value))
             else:
                 values.append(value)
-        
+
         values.append(post_id)
-        
+
         with conn.cursor() as cur:
-            cur.execute(f"""
-                UPDATE posts SET {', '.join(set_clauses)} WHERE id = %s
-            """, values)
+            cur.execute(
+                f"UPDATE posts SET {', '.join(set_clauses)} WHERE id = %s",
+                values,
+            )
             conn.commit()
             return cur.rowcount > 0
     

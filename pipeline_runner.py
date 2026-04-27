@@ -14,13 +14,14 @@ from dotenv import load_dotenv
 load_dotenv()
 
 # Setup logging
+_LOG_DIR = Path(__file__).resolve().parent
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
     handlers=[
         logging.StreamHandler(sys.stdout),
-        logging.FileHandler("pipeline.log")
-    ]
+        logging.FileHandler(str(_LOG_DIR / "pipeline.log")),
+    ],
 )
 logger = logging.getLogger("pipeline-runner")
 
