@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Dashboard{% endblock %} — FB Viral Automator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: { 50:'#eff6ff',100:'#dbeafe',200:'#bfdbfe',300:'#93c5fd',400:'#60a5fa',500:'#3b82f6',600:'#2563eb',700:'#1d4ed8',800:'#1e40af',900:'#1e3a8a' }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        [x-cloak] { display: none !important; }
+        .sidebar-link.active { background: rgba(59,130,246,0.15); color: #3b82f6; }
+    </style>
+    {% block head %}{% endblock %}
+</head>
+<body class="h-full bg-gray-50 text-gray-800" x-data="{ sidebarOpen: true }">
+<div class="flex h-full">
+
+    <!-- Sidebar -->
+    <aside class="flex flex-col w-64 bg-white border-r border-gray-200 min-h-screen"
+           :class="{ 'hidden': !sidebarOpen, 'flex': sidebarOpen }" >
+        <!-- Logo -->
+        <div class="flex items-center gap-3 px-5 py-5 border-b border-gray-100">
+            <div class="w-9 h-9 rounded-lg bg-brand-600 flex items-center justify-center text-white font-bold text-sm">VA</div>
+            <div>
+                <div class="font-semibold text-sm leading-tight">Viral Automator</div>
+                <div class="text-xs text-gray-400">Dashboard v1.0</div>
+            </div>
+        </div>
+
+        <nav class="flex-1 px-3 py-4 space-y-1 text-sm">
+            <a href="/" class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-gray-100 transition {% block nav_dashboard %}{% endblock %}">
+                <i class="fa-solid fa-chart-line w-5 text-center"></i> Dashboard
+            </a>
+            <a href="/trends" class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-gray-100 transition {% block nav_trends %}{% endblock %}">
+                <i class="fa-solid fa-fire w-5 text-center"></i> Trends
+            </a>
+            <a href="/content" class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-gray-100 transition {% block nav_content %}{% endblock %}">
+                <i class="fa-solid fa-video w-5 text-center"></i> Content
+            </a>
+            <a href="/publishing" class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-gray-100 transition {% block nav_publishing %}{% endblock %}">
+                <i class="fa-solid fa-paper-plane w-5 text-center"></i> Publishing
+            </a>
+            <a href="/analytics" class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-gray-100 transition {% block nav_analytics %}{% endblock %}">
+                <i class="fa-solid fa-chart-bar w-5 text-center"></i> Analytics
+            </a>
+
+            <div class="pt-4 mt-4 border-t border-gray-100">
+                <a href="/settings" class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-gray-100 transition {% block nav_settings %}{% endblock %}">
+                    <i class="fa-solid fa-gear w-5 text-center"></i> Settings
+                </a>
+            </div>
+        </nav>
+
+        <div class="px-4 py-3 border-t border-gray-100 text-xs text-gray-400">
+            &copy; 2026 FB Viral Automator
+        </div>
+    </aside>
+
+    <!-- Main -->
+    <div class="flex-1 flex flex-col min-h-screen overflow-auto">
+        <!-- Top bar -->
+        <header class="sticky top-0 z-10 bg-white border-b border-gray-200 px-6 py-3 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <button @click="sidebarOpen = !sidebarOpen" class="lg:hidden text-gray-500 hover:text-gray-700">
+                    <i class="fa-solid fa-bars text-lg"></i>
+                </button>
+                <h1 class="text-lg font-semibold">{% block page_title %}Dashboard{% endblock %}</h1>
+            </div>
+            <div class="flex items-center gap-3">
+                <span class="text-xs px-2.5 py-1 rounded-full" id="db-badge">
+                    <i class="fa-solid fa-circle text-[8px] mr-1"></i>
+                    <span>checking…</span>
+                </span>
+            </div>
+        </header>
+
+        <!-- Page content -->
+        <main class="flex-1 p-6">
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+</div>
+
+<script>
+async function checkHealth() {
+    try {
+        const r = await fetch('/api/health');
+        const d = await r.json();
+        const badge = document.getElementById('db-badge');
+        if (d.db_connected) {
+            badge.className = 'text-xs px-2.5 py-1 rounded-full bg-green-50 text-green-700';
+            badge.querySelector('span').textContent = 'DB Connected';
+        } else {
+            badge.className = 'text-xs px-2.5 py-1 rounded-full bg-yellow-50 text-yellow-700';
+            badge.querySelector('span').textContent = 'DB Offline';
+        }
+    } catch {
+        const badge = document.getElementById('db-badge');
+        badge.className = 'text-xs px-2.5 py-1 rounded-full bg-red-50 text-red-700';
+        badge.querySelector('span').textContent = 'API Error';
+    }
+}
+checkHealth();
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

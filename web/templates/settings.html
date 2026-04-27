@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block nav_settings %}active{% endblock %}
+{% block page_title %}Settings{% endblock %}
+
+{% block content %}
+<div x-data="settingsApp()" x-init="init()">
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+        <!-- API Keys Status -->
+        <div class="bg-white rounded-xl border border-gray-200 p-5">
+            <h2 class="font-semibold mb-4"><i class="fa-solid fa-key mr-2 text-gray-400"></i>API Keys Status</h2>
+            <div class="space-y-3">
+                <template x-for="(connected, key) in envStatus" :key="key">
+                    <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                        <span class="text-sm font-mono" x-text="key"></span>
+                        <span class="px-2 py-0.5 rounded-full text-xs font-medium"
+                              :class="connected ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'"
+                              x-text="connected ? 'Connected' : 'Not Set'"></span>
+                    </div>
+                </template>
+            </div>
+            <p class="text-xs text-gray-400 mt-3">
+                Set API keys in your <code>.env</code> file and restart the server.
+            </p>
+        </div>
+
+        <!-- Platform Settings -->
+        <div class="bg-white rounded-xl border border-gray-200 p-5">
+            <h2 class="font-semibold mb-4"><i class="fa-solid fa-share-nodes mr-2 text-gray-400"></i>Platform Settings</h2>
+            <div class="space-y-4">
+                <div>
+                    <label class="text-xs font-medium text-gray-500 block mb-2">Active Platforms</label>
+                    <div class="flex flex-wrap gap-2">
+                        <template x-for="p in ['facebook','tiktok','youtube','instagram']">
+                            <label class="flex items-center gap-1.5 px-3 py-2 bg-gray-50 rounded-lg cursor-pointer text-sm">
+                                <input type="checkbox" :value="p" x-model="config.platforms"
+                                       class="rounded border-gray-300 text-brand-600">
+                                <span class="capitalize" x-text="p"></span>
+                            </label>
+                        </template>
+                    </div>
+                </div>
+                <div>
+                    <label class="text-xs font-medium text-gray-500 block mb-1">Niche Keywords</label>
+                    <input type="text" x-model="keywordsStr"
+                           class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
+                           placeholder="viral, trending, life hacks">
+                </div>
+                <div>
+                    <label class="text-xs font-medium text-gray-500 block mb-1">Content Tones</label>
+                    <div class="flex flex-wrap gap-2">
+                        <template x-for="t in ['engaging','educational','funny','dramatic','inspirational']">
+                            <label class="flex items-center gap-1.5 px-3 py-2 bg-gray-50 rounded-lg cursor-pointer text-sm">
+                                <input type="checkbox" :value="t" x-model="config.content_tones"
+                                       class="rounded border-gray-300 text-brand-600">
+                                <span class="capitalize" x-text="t"></span>
+                            </label>
+                        </template>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Video Settings -->
+        <div class="bg-white rounded-xl border border-gray-200 p-5">
+            <h2 class="font-semibold mb-4"><i class="fa-solid fa-video mr-2 text-gray-400"></i>Video Settings</h2>
+            <div class="space-y-4">
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="text-xs font-medium text-gray-500 block mb-1">Duration (sec)</label>
+                        <input type="number" x-model.number="config.video_duration_sec" min="5" max="180"
+                               class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm">
+                    </div>
+                    <div>
+                        <label class="text-xs font-medium text-gray-500 block mb-1">Aspect Ratio</label>
+                        <select x-model="config.aspect_ratio"
+                                class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm">
+                            <option value="9:16">9:16 (Portrait)</option>
+                            <option value="16:9">16:9 (Landscape)</option>
+                            <option value="1:1">1:1 (Square)</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="text-xs font-medium text-gray-500 block mb-1">Safety Threshold</label>
+                    <input type="range" x-model.number="config.safety_threshold" min="0" max="1" step="0.05"
+                           class="w-full accent-brand-600">
+                    <div class="text-xs text-gray-500 mt-1">Current: <span x-text="config.safety_threshold"></span></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Pipeline Settings -->
+        <div class="bg-white rounded-xl border border-gray-200 p-5">
+            <h2 class="font-semibold mb-4"><i class="fa-solid fa-gears mr-2 text-gray-400"></i>Pipeline Settings</h2>
+            <div class="space-y-4">
+                <label class="flex items-center justify-between p-3 bg-gray-50 rounded-lg cursor-pointer">
+                    <span class="text-sm">Mock Mode (no real API calls)</span>
+                    <input type="checkbox" x-model="mockMode"
+                           class="rounded border-gray-300 text-brand-600 w-5 h-5">
+                </label>
+                <label class="flex items-center justify-between p-3 bg-gray-50 rounded-lg cursor-pointer">
+                    <span class="text-sm">Auto-Publish</span>
+                    <input type="checkbox" x-model="autoPublish"
+                           class="rounded border-gray-300 text-brand-600 w-5 h-5">
+                </label>
+            </div>
+        </div>
+    </div>
+
+    <!-- Save button -->
+    <div class="mt-6 flex gap-3">
+        <button @click="save()" :disabled="saving"
+                class="px-6 py-2.5 bg-brand-600 text-white rounded-lg hover:bg-brand-700 transition text-sm font-medium disabled:opacity-50">
+            <i class="fa-solid fa-save mr-1"></i>
+            <span x-text="saving ? 'Saving…' : 'Save Settings'"></span>
+        </button>
+        <div x-show="saved" x-cloak x-transition class="px-4 py-2.5 text-sm text-green-700 bg-green-50 rounded-lg">
+            Settings saved!
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function settingsApp() {
+    return {
+        config: { platforms: [], content_tones: [], niche_keywords: [] },
+        envStatus: {},
+        keywordsStr: '',
+        mockMode: true,
+        autoPublish: false,
+        saving: false,
+        saved: false,
+        async init() {
+            const r = await fetch('/api/settings');
+            const d = await r.json();
+            this.config = d.config || {};
+            this.envStatus = d.env_status || {};
+            this.config.platforms = this.config.platforms || [];
+            this.config.content_tones = this.config.content_tones || [];
+            this.config.niche_keywords = this.config.niche_keywords || [];
+            this.keywordsStr = (this.config.niche_keywords || []).join(', ');
+            this.mockMode = (this.config.pipeline || {}).mock_mode !== false;
+            this.autoPublish = (this.config.pipeline || {}).auto_publish === true;
+        },
+        async save() {
+            this.saving = true;
+            const keywords = this.keywordsStr.split(',').map(s => s.trim()).filter(Boolean);
+            await fetch('/api/settings', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    platforms: this.config.platforms,
+                    niche_keywords: keywords,
+                    content_tones: this.config.content_tones,
+                    video_duration_sec: this.config.video_duration_sec,
+                    aspect_ratio: this.config.aspect_ratio,
+                    safety_threshold: this.config.safety_threshold,
+                    mock_mode: this.mockMode,
+                    auto_publish: this.autoPublish,
+                }),
+            });
+            this.saving = false;
+            this.saved = true;
+            setTimeout(() => { this.saved = false; }, 3000);
+        }
+    }
+}
+</script>
+{% endblock %}

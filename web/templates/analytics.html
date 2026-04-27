@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% block title %}Analytics{% endblock %}
+{% block nav_analytics %}active{% endblock %}
+{% block page_title %}Analytics{% endblock %}
+
+{% block content %}
+<div x-data="analyticsApp()" x-init="init()">
+
+    <!-- Summary cards -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
+        <div class="bg-white rounded-xl border border-gray-200 p-5">
+            <div class="text-xs text-gray-500 mb-1">Total Views</div>
+            <div class="text-2xl font-bold" x-text="formatNum(overview.total_views)">0</div>
+        </div>
+        <div class="bg-white rounded-xl border border-gray-200 p-5">
+            <div class="text-xs text-gray-500 mb-1">Total Likes</div>
+            <div class="text-2xl font-bold" x-text="formatNum(overview.total_likes)">0</div>
+        </div>
+        <div class="bg-white rounded-xl border border-gray-200 p-5">
+            <div class="text-xs text-gray-500 mb-1">Total Comments</div>
+            <div class="text-2xl font-bold" x-text="formatNum(overview.total_comments)">0</div>
+        </div>
+        <div class="bg-white rounded-xl border border-gray-200 p-5">
+            <div class="text-xs text-gray-500 mb-1">Total Shares</div>
+            <div class="text-2xl font-bold" x-text="formatNum(overview.total_shares)">0</div>
+        </div>
+        <div class="bg-white rounded-xl border border-gray-200 p-5">
+            <div class="text-xs text-gray-500 mb-1">Avg Engagement</div>
+            <div class="text-2xl font-bold"><span x-text="overview.avg_engagement || 0">0</span>%</div>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+        <!-- Top Posts -->
+        <div class="bg-white rounded-xl border border-gray-200 p-5">
+            <h2 class="font-semibold mb-4">Top Performing Posts</h2>
+            <div class="space-y-3" x-show="(overview.top_posts || []).length > 0">
+                <template x-for="(p, i) in overview.top_posts || []" :key="p.id">
+                    <div class="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
+                        <div class="w-8 h-8 rounded-full bg-brand-100 text-brand-600 flex items-center justify-center font-bold text-sm"
+                             x-text="i + 1"></div>
+                        <div class="flex-1 min-w-0">
+                            <div class="text-sm font-medium truncate" x-text="p.caption || '(no caption)'"></div>
+                            <div class="text-xs text-gray-400">
+                                <span class="capitalize" x-text="p.platform"></span>
+                                · <span x-text="formatNum(p.views)"></span> views
+                                · <span x-text="formatNum(p.likes)"></span> likes
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <div class="text-sm font-bold text-green-600" x-text="(p.virality_score || 0).toFixed(1)"></div>
+                            <div class="text-xs text-gray-400">virality</div>
+                        </div>
+                    </div>
+                </template>
+            </div>
+            <div x-show="(overview.top_posts || []).length === 0" class="text-center py-8 text-gray-400 text-sm">
+                No analytics data yet.
+            </div>
+        </div>
+
+        <!-- Performance by Tone -->
+        <div class="bg-white rounded-xl border border-gray-200 p-5">
+            <h2 class="font-semibold mb-4">Performance by Tone</h2>
+            <div class="space-y-3" x-show="(performance.tone_performance || []).length > 0">
+                <template x-for="t in performance.tone_performance || []" :key="t.tone">
+                    <div class="p-3 bg-gray-50 rounded-lg">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-sm font-medium capitalize" x-text="t.tone"></span>
+                            <span class="text-xs text-gray-500" x-text="t.total_posts + ' posts'"></span>
+                        </div>
+                        <div class="flex gap-4 text-xs text-gray-500">
+                            <span>Engagement: <strong class="text-gray-700" x-text="((t.avg_engagement || 0) * 100).toFixed(2) + '%'"></strong></span>
+                            <span>Virality: <strong class="text-gray-700" x-text="(t.avg_virality || 0).toFixed(1)"></strong></span>
+                            <span>Views: <strong class="text-gray-700" x-text="formatNum(t.total_views)"></strong></span>
+                        </div>
+                    </div>
+                </template>
+            </div>
+            <div x-show="(performance.tone_performance || []).length === 0" class="text-center py-8 text-gray-400 text-sm">
+                Need more published content to analyze tone performance.
+            </div>
+
+            <h2 class="font-semibold mt-6 mb-4">Top Hashtags</h2>
+            <div class="flex flex-wrap gap-2" x-show="(performance.top_hashtags || []).length > 0">
+                <template x-for="h in performance.top_hashtags || []" :key="h.hashtag">
+                    <span class="px-3 py-1.5 bg-brand-50 text-brand-700 rounded-full text-xs font-medium"
+                          x-text="h.hashtag + ' (' + ((h.avg_engagement || 0) * 100).toFixed(1) + '%)'"></span>
+                </template>
+            </div>
+            <div x-show="(performance.top_hashtags || []).length === 0" class="text-center py-4 text-gray-400 text-sm">
+                No hashtag data yet.
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function analyticsApp() {
+    return {
+        overview: {},
+        performance: {},
+        async init() {
+            const [o, p] = await Promise.all([
+                fetch('/api/analytics/overview').then(r => r.json()),
+                fetch('/api/analytics/performance').then(r => r.json()),
+            ]);
+            this.overview = o;
+            this.performance = p;
+        },
+        formatNum(n) {
+            if (!n) return '0';
+            if (n >= 1e6) return (n / 1e6).toFixed(1) + 'M';
+            if (n >= 1e3) return (n / 1e3).toFixed(1) + 'K';
+            return n.toString();
+        }
+    }
+}
+</script>
+{% endblock %}

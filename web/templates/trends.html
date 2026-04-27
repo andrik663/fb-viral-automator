@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% block title %}Trends{% endblock %}
+{% block nav_trends %}active{% endblock %}
+{% block page_title %}Trend Discovery{% endblock %}
+
+{% block content %}
+<div x-data="trendsApp()" x-init="init()">
+
+    <!-- Controls -->
+    <div class="bg-white rounded-xl border border-gray-200 p-5 mb-6">
+        <div class="flex flex-wrap items-end gap-4">
+            <div>
+                <label class="text-xs font-medium text-gray-500 block mb-1">Platforms</label>
+                <div class="flex gap-2">
+                    <template x-for="p in ['tiktok','facebook','youtube']">
+                        <label class="flex items-center gap-1.5 text-sm cursor-pointer">
+                            <input type="checkbox" :value="p" x-model="selectedPlatforms"
+                                   class="rounded border-gray-300 text-brand-600 focus:ring-brand-500">
+                            <span class="capitalize" x-text="p"></span>
+                        </label>
+                    </template>
+                </div>
+            </div>
+            <div>
+                <label class="text-xs font-medium text-gray-500 block mb-1">Keywords</label>
+                <input type="text" x-model="keywordsInput" placeholder="e.g. life hacks, productivity"
+                       class="px-3 py-2 border border-gray-300 rounded-lg text-sm w-64 focus:ring-brand-500 focus:border-brand-500">
+            </div>
+            <button @click="discover()" :disabled="loading"
+                    class="px-5 py-2 bg-orange-500 text-white rounded-lg hover:bg-orange-600 transition text-sm font-medium disabled:opacity-50">
+                <i class="fa-solid fa-magnifying-glass mr-1"></i>
+                <span x-text="loading ? 'Discovering…' : 'Discover Now'"></span>
+            </button>
+            <div>
+                <label class="text-xs font-medium text-gray-500 block mb-1">Filter</label>
+                <select x-model="filterPlatform" class="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-brand-500">
+                    <option value="">All Platforms</option>
+                    <option value="tiktok">TikTok</option>
+                    <option value="facebook">Facebook</option>
+                    <option value="youtube">YouTube</option>
+                </select>
+            </div>
+        </div>
+    </div>
+
+    <!-- Discovery result -->
+    <div x-show="discoveryResult" x-cloak class="bg-green-50 border border-green-200 rounded-xl p-4 mb-6 text-sm text-green-800">
+        <i class="fa-solid fa-check-circle mr-1"></i>
+        Discovered <strong x-text="discoveryResult?.discovered"></strong> trends,
+        saved <strong x-text="discoveryResult?.saved"></strong> to database.
+    </div>
+
+    <!-- Trends table -->
+    <div class="bg-white rounded-xl border border-gray-200 overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead class="bg-gray-50 text-gray-500 text-xs uppercase tracking-wider">
+                    <tr>
+                        <th class="px-5 py-3 text-left">Keyword</th>
+                        <th class="px-5 py-3 text-left">Platform</th>
+                        <th class="px-5 py-3 text-left">Score</th>
+                        <th class="px-5 py-3 text-left">Hashtags</th>
+                        <th class="px-5 py-3 text-left">Discovered</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    <template x-for="t in filteredTrends" :key="t.id || t.keyword">
+                        <tr class="hover:bg-gray-50">
+                            <td class="px-5 py-3 font-medium" x-text="t.keyword"></td>
+                            <td class="px-5 py-3">
+                                <span class="px-2 py-0.5 rounded-full text-xs font-medium"
+                                      :class="{
+                                          'bg-pink-100 text-pink-700': t.platform === 'tiktok',
+                                          'bg-blue-100 text-blue-700': t.platform === 'facebook',
+                                          'bg-red-100 text-red-700': t.platform === 'youtube'
+                                      }"
+                                      x-text="t.platform"></span>
+                            </td>
+                            <td class="px-5 py-3">
+                                <div class="flex items-center gap-2">
+                                    <div class="w-16 bg-gray-200 rounded-full h-2">
+                                        <div class="h-2 rounded-full" :class="t.trend_score >= 80 ? 'bg-green-500' : t.trend_score >= 50 ? 'bg-yellow-500' : 'bg-red-500'"
+                                             :style="'width:' + t.trend_score + '%'"></div>
+                                    </div>
+                                    <span class="text-xs text-gray-500" x-text="t.trend_score"></span>
+                                </div>
+                            </td>
+                            <td class="px-5 py-3">
+                                <div class="flex flex-wrap gap-1">
+                                    <template x-for="h in (t.hashtags || []).slice(0,4)">
+                                        <span class="text-xs bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded" x-text="h"></span>
+                                    </template>
+                                </div>
+                            </td>
+                            <td class="px-5 py-3 text-gray-400 text-xs" x-text="t.discovered_at ? new Date(t.discovered_at).toLocaleString() : '—'"></td>
+                        </tr>
+                    </template>
+                </tbody>
+            </table>
+        </div>
+        <div x-show="filteredTrends.length === 0" class="text-center py-12 text-gray-400">
+            <i class="fa-solid fa-fire text-3xl mb-2"></i>
+            <p class="text-sm">No trends yet. Click "Discover Now" to find trending topics.</p>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function trendsApp() {
+    return {
+        trends: [],
+        selectedPlatforms: ['tiktok','facebook','youtube'],
+        keywordsInput: '',
+        filterPlatform: '',
+        loading: false,
+        discoveryResult: null,
+        get filteredTrends() {
+            if (!this.filterPlatform) return this.trends;
+            return this.trends.filter(t => t.platform === this.filterPlatform);
+        },
+        async init() {
+            const r = await fetch('/api/trends?limit=50');
+            this.trends = await r.json();
+        },
+        async discover() {
+            this.loading = true;
+            this.discoveryResult = null;
+            const kw = this.keywordsInput ? this.keywordsInput.split(',').map(s => s.trim()).filter(Boolean) : [];
+            const r = await fetch('/api/trends/discover', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ platforms: this.selectedPlatforms, keywords: kw, limit: 15 }),
+            });
+            this.discoveryResult = await r.json();
+            this.loading = false;
+            this.init();
+        }
+    }
+}
+</script>
+{% endblock %}

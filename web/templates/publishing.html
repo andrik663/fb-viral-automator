@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block title %}Publishing{% endblock %}
+{% block nav_publishing %}active{% endblock %}
+{% block page_title %}Publishing{% endblock %}
+
+{% block content %}
+<div x-data="publishingApp()" x-init="init()">
+
+    <!-- Run Pipeline button -->
+    <div class="flex gap-3 mb-6">
+        <button @click="runPipeline()" :disabled="running"
+                class="px-5 py-2.5 bg-brand-600 text-white rounded-lg hover:bg-brand-700 transition text-sm font-medium disabled:opacity-50">
+            <i class="fa-solid fa-play mr-1"></i>
+            <span x-text="running ? 'Running…' : 'Run Full Pipeline'"></span>
+        </button>
+        <select x-model="filterPlatform" @change="fetchPosts()"
+                class="px-3 py-2 border border-gray-300 rounded-lg text-sm">
+            <option value="">All Platforms</option>
+            <option value="facebook">Facebook</option>
+            <option value="tiktok">TikTok</option>
+            <option value="youtube">YouTube</option>
+            <option value="instagram">Instagram</option>
+        </select>
+        <select x-model="filterStatus" @change="fetchPosts()"
+                class="px-3 py-2 border border-gray-300 rounded-lg text-sm">
+            <option value="">All Status</option>
+            <option value="scheduled">Scheduled</option>
+            <option value="publishing">Publishing</option>
+            <option value="published">Published</option>
+            <option value="failed">Failed</option>
+        </select>
+    </div>
+
+    <!-- Toast -->
+    <div x-show="toast" x-cloak x-transition
+         class="bg-green-50 border border-green-200 rounded-xl p-4 mb-6 text-sm text-green-800">
+        <i class="fa-solid fa-check-circle mr-1"></i> <span x-text="toast"></span>
+    </div>
+
+    <!-- Posts table -->
+    <div class="bg-white rounded-xl border border-gray-200 overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead class="bg-gray-50 text-gray-500 text-xs uppercase tracking-wider">
+                    <tr>
+                        <th class="px-5 py-3 text-left">Caption</th>
+                        <th class="px-5 py-3 text-left">Platform</th>
+                        <th class="px-5 py-3 text-left">Status</th>
+                        <th class="px-5 py-3 text-left">Scheduled</th>
+                        <th class="px-5 py-3 text-left">Published</th>
+                        <th class="px-5 py-3 text-left">URL</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    <template x-for="p in posts" :key="p.id">
+                        <tr class="hover:bg-gray-50">
+                            <td class="px-5 py-3 max-w-xs">
+                                <div class="truncate" x-text="p.caption || '—'"></div>
+                            </td>
+                            <td class="px-5 py-3">
+                                <span class="px-2 py-0.5 rounded-full text-xs font-medium"
+                                      :class="{
+                                          'bg-blue-100 text-blue-700': p.platform === 'facebook',
+                                          'bg-pink-100 text-pink-700': p.platform === 'tiktok',
+                                          'bg-red-100 text-red-700': p.platform === 'youtube',
+                                          'bg-purple-100 text-purple-700': p.platform === 'instagram',
+                                      }"
+                                      x-text="p.platform"></span>
+                            </td>
+                            <td class="px-5 py-3">
+                                <span class="px-2 py-0.5 rounded-full text-xs font-medium"
+                                      :class="{
+                                          'bg-yellow-100 text-yellow-700': p.status === 'scheduled',
+                                          'bg-blue-100 text-blue-700': p.status === 'publishing',
+                                          'bg-green-100 text-green-700': p.status === 'published',
+                                          'bg-red-100 text-red-700': p.status === 'failed',
+                                      }" x-text="p.status"></span>
+                            </td>
+                            <td class="px-5 py-3 text-xs text-gray-400" x-text="p.scheduled_at ? new Date(p.scheduled_at).toLocaleString() : '—'"></td>
+                            <td class="px-5 py-3 text-xs text-gray-400" x-text="p.published_at ? new Date(p.published_at).toLocaleString() : '—'"></td>
+                            <td class="px-5 py-3">
+                                <a x-show="p.post_url" :href="p.post_url" target="_blank"
+                                   class="text-brand-600 hover:underline text-xs">
+                                    <i class="fa-solid fa-external-link"></i> View
+                                </a>
+                            </td>
+                        </tr>
+                    </template>
+                </tbody>
+            </table>
+        </div>
+        <div x-show="posts.length === 0" class="text-center py-12 text-gray-400">
+            <i class="fa-solid fa-paper-plane text-3xl mb-2"></i>
+            <p class="text-sm">No posts yet. Run the pipeline to schedule and publish content.</p>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function publishingApp() {
+    return {
+        posts: [],
+        filterPlatform: '',
+        filterStatus: '',
+        running: false,
+        toast: '',
+        async init() { await this.fetchPosts(); },
+        async fetchPosts() {
+            let url = '/api/posts?limit=50';
+            if (this.filterPlatform) url += '&platform=' + this.filterPlatform;
+            if (this.filterStatus) url += '&status=' + this.filterStatus;
+            this.posts = await fetch(url).then(r => r.json());
+        },
+        async runPipeline() {
+            this.running = true;
+            try {
+                await fetch('/api/pipeline/run', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ mock_mode: true }),
+                });
+                this.toast = 'Pipeline started in background!';
+                setTimeout(() => { this.toast = ''; }, 4000);
+            } catch (e) { this.toast = 'Error: ' + e.message; }
+            setTimeout(() => { this.running = false; this.fetchPosts(); }, 5000);
+        }
+    }
+}
+</script>
+{% endblock %}
