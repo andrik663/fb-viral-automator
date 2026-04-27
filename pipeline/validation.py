@@ -5,8 +5,10 @@ Validates content meets platform requirements and safety guidelines
 
 import os
 import logging
+import re
 import subprocess
 import json
+from math import gcd
 from typing import List, Dict, Optional, Tuple
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -358,9 +360,9 @@ class ValidationPhase:
                     "file_size": file_size,
                     "width": 0,
                     "height": 0,
-                    "codec": ""
+                    "codec": "",
                 }
-            except:
+            except OSError:
                 return None
     
     def _parse_fps(self, fps_str: str) -> float:
@@ -368,7 +370,7 @@ class ValidationPhase:
         try:
             num, den = fps_str.split("/")
             return float(num) / float(den)
-        except:
+        except (ValueError, ZeroDivisionError):
             return 0.0
     
     def _check_duration(
@@ -421,8 +423,7 @@ class ValidationPhase:
         """Calculate aspect ratio string"""
         if width == 0 or height == 0:
             return "0:0"
-        
-        from math import gcd
+
         divisor = gcd(width, height)
         w = width // divisor
         h = height // divisor
@@ -454,8 +455,6 @@ class ValidationPhase:
             # Parse max volume
             for line in output.split("\n"):
                 if "max_volume" in line:
-                    # Extract dB value
-                    import re
                     match = re.search(r"max_volume:\s*([-\d.]+)\s*dB", line)
                     if match:
                         max_vol = float(match.group(1))

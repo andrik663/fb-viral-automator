@@ -286,59 +286,49 @@ class DistributionPhase:
         caption: str,
         platform: str
     ) -> Dict:
-        """Publish using Ayrshare API (multi-platform)"""
-        
+        """Publish using Ayrshare API (multi-platform) with file upload"""
+
         platform_map = {
             "facebook": "facebook",
             "tiktok": "tiktok",
             "youtube": "youtube",
-            "instagram": "instagram"
+            "instagram": "instagram",
         }
-        
+
         ayrshare_platform = platform_map.get(platform)
         if not ayrshare_platform:
             return {"success": False, "error": f"Platform {platform} not supported by Ayrshare"}
-        
+
         try:
-            # First, upload video to get URL
-            # (In production, you'd upload to a CDN or use Ayrshare's media upload)
-            
-            headers = {
-                "Authorization": f"Bearer {self.ayrshare_api_key}",
-                "Content-Type": "application/json"
-            }
-            
-            # For now, assume video is accessible via URL
-            # In production, upload to S3/CDN first
-            payload = {
-                "post": caption,
-                "platforms": [ayrshare_platform],
-                "mediaUrls": [],  # Would include video URL
-                "shortenLinks": False,
-                "isVideo": True
-            }
-            
-            response = requests.post(
-                "https://app.ayrshare.com/api/post",
-                headers=headers,
-                json=payload,
-                timeout=120
-            )
-            
+            headers = {"Authorization": f"Bearer {self.ayrshare_api_key}"}
+
+            with open(video_path, "rb") as video_file:
+                files = {"file": (os.path.basename(video_path), video_file, "video/mp4")}
+                data = {
+                    "post": caption,
+                    "platforms[]": ayrshare_platform,
+                    "isVideo": "true",
+                    "shortenLinks": "false",
+                }
+                response = requests.post(
+                    "https://app.ayrshare.com/api/post",
+                    headers=headers,
+                    files=files,
+                    data=data,
+                    timeout=600,
+                )
+
             if response.ok:
-                data = response.json()
+                resp_data = response.json()
                 return {
                     "success": True,
-                    "post_id": data.get("id", ""),
-                    "url": data.get("postUrl", ""),
-                    "response": data
+                    "post_id": resp_data.get("id", ""),
+                    "url": resp_data.get("postUrl", ""),
+                    "response": resp_data,
                 }
             else:
-                return {
-                    "success": False,
-                    "error": response.text
-                }
-                
+                return {"success": False, "error": response.text}
+
         except Exception as e:
             return {"success": False, "error": str(e)}
     
